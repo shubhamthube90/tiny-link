@@ -1,33 +1,22 @@
-import prisma from "../lib/prisma";
+import prisma from "../../../lib/prisma";
 
-export async function getServerSideProps({ params }) {
-  const { code } = params;
 
-  const link = await prisma.link.findUnique({
-    where: { code },
-  });
+export default async function handler(req, res) {
+  const { code } = req.query
 
-  if (!link) {
-    return { notFound: true };
+  if (req.method === 'GET') {
+    const link = await prisma.link.findUnique({ where: { code } })
+    if (!link) return res.status(404).json({ error: 'Not found' })
+    return res.status(200).json(link)
   }
 
-  // increment click count
-  await prisma.link.update({
-    where: { code },
-    data: {
-      clicks: { increment: 1 },
-      lastClicked: new Date(),
-    },
-  });
+  if (req.method === 'DELETE') {
+    const link = await prisma.link.findUnique({ where: { code } })
+    if (!link) return res.status(404).json({ error: 'Not found' })
+    await prisma.link.delete({ where: { code } })
+    return res.status(204).end()
+  }
 
-  return {
-    redirect: {
-      destination: link.url,
-      permanent: false,
-    },
-  };
-}
-
-export default function RedirectPage() {
-  return null;
+  res.setHeader('Allow', 'GET,DELETE')
+  res.status(405).end('Method Not Allowed')
 }
